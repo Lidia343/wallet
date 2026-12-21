@@ -1,5 +1,3 @@
-# Agent guide
-
 Project conventions live in `.claude/skills/*/SKILL.md`, one file per area
 (architecture, wallet domain, Prisma, NestJS, GraphQL, Docker, testing,
 commits, decisions). Before changing code in an area, read the matching
