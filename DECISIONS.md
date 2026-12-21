@@ -17,24 +17,24 @@ Also added a unique index on users.name. Lookups are exact and case-sensitive, a
 Both values are calculated in a single SQL query (findBalances in wallet.sql.ts).
 Basically, balance is completed incoming minus completed outgoing transfers. available takes balance and subtracts active holds (outgoing HELD transactions that don't have a COMPLETED or FAILED child yet). Failed ones are ignored, and incoming holds don't affect anything until they actually settle.
 Checked the query manually against Alice's account 101 from the seed to be sure:
-• Credits (8276.14) minus debits (2552.46) gives 5723.68 (balance).
-• Tx 22 (300.00) is still HELD with no child transactions, bringing available down to 5423.68.
-• Tx 4 was settled by child 5, so only tx 5 is counted.
-• Tx 23 was partially captured by child 24 (64.50), releasing the rest of the hold.
-• Tx 25 was voided by failed child 26.
-• Tx 27 is an incoming hold, so it's ignored.
+- Credits (8276.14) minus debits (2552.46) gives 5723.68 (balance).
+- Tx 22 (300.00) is still HELD with no child transactions, bringing available down to 5423.68.
+- Tx 4 was settled by child 5, so only tx 5 is counted.
+- Tx 23 was partially captured by child 24 (64.50), releasing the rest of the hold.
+- Tx 25 was voided by failed child 26.
+- Tx 27 is an incoming hold, so it's ignored.
 
 ## Monthly stats
 
 Stats are fetched in one SQL query per user, grouped by month and currency:
-• Months are truncated in UTC. There are a few edge-case records right on month boundaries in the seed (tx 11 ends up in Feb in UTC, 45 in March, 58 in Jan).
-• Only COMPLETED transactions are included.
-• Internal transfers between accounts owned by the same user are excluded from both income and expense.
-• External incoming = income, external outgoing = expense.
-• If a completed child transaction moves money in the opposite direction of its parent, it's treated as a refund (unless the parent itself is already a refund). Incoming refunds subtract from expenses, outgoing ones subtract from income. When a refund settles in a later month than the original purchase, that month's expenses can end up negative (happens with Alice's EUR and Charlie's March totals), which still makes more sense than artificially inflating income.
-• Tx 53 reverses refund 52, so it counts as a regular expense and cancels out tx 52 for Bob in April.
-• count only tracks transactions that actually contributed to income or expense.
-• Currencies are kept separate because there are no exchange rates anywhere in the dataset (the FX Desk rows in the seed are just separate single-currency transfers).
+- Months are truncated in UTC. There are a few edge-case records right on month boundaries in the seed (tx 11 ends up in Feb in UTC, 45 in March, 58 in Jan).
+- Only COMPLETED transactions are included.
+- Internal transfers between accounts owned by the same user are excluded from both income and expense.
+- External incoming = income, external outgoing = expense.
+- If a completed child transaction moves money in the opposite direction of its parent, it's treated as a refund (unless the parent itself is already a refund). Incoming refunds subtract from expenses, outgoing ones subtract from income. When a refund settles in a later month than the original purchase, that month's expenses can end up negative (happens with Alice's EUR and Charlie's March totals), which still makes more sense than artificially inflating income.
+- Tx 53 reverses refund 52, so it counts as a regular expense and cancels out tx 52 for Bob in April.
+- count only tracks transactions that actually contributed to income or expense.
+- Currencies are kept separate because there are no exchange rates anywhere in the dataset (the FX Desk rows in the seed are just separate single-currency transfers).
 
 ## Mutations and concurrency
 
@@ -47,10 +47,10 @@ What's still missing: idempotency keys (retrying a timed-out request could creat
 
 ## Nested data in GraphQL
 
-• user does a single lookup query by name.
-• User.accounts fetches accounts along with pre-calculated balances in one query.
-• User.monthlyStats runs one query, and only if it's actually requested in the GraphQL selection set.
-• Account.transactions uses a request-scoped DataLoader to batch transactions across all parent accounts into one query, using a window function for the per-account limit (default 100, max 500).
+- user does a single lookup query by name.
+- User.accounts fetches accounts along with pre-calculated balances in one query.
+- User.monthlyStats runs one query, and only if it's actually requested in the GraphQL selection set.
+- Account.transactions uses a request-scoped DataLoader to batch transactions across all parent accounts into one query, using a window function for the per-account limit (default 100, max 500).
 So the main query from the README hits the DB 3 times without transactions and 4 times with them, regardless of how many accounts the user has. Much cleaner than doing a giant Prisma include and summing balances in TypeScript.
 
 ## Database initialization
@@ -61,22 +61,22 @@ Running prisma migrate deploy in the app entrypoint works because of Prisma's ad
 ## Dockerfile
 
 Multi-stage setup:
-• build: installs all dependencies and compiles TS.
-• migrate: extends build with a CMD for running Prisma migrations.
-• prod-deps: installs production dependencies only.
-• runtime: node:24-alpine, copies prod-deps and dist, runs as non-root node.
+- build: installs all dependencies and compiles TS.
+- migrate: extends build with a CMD for running Prisma migrations.
+- prod-deps: installs production dependencies only.
+- runtime: node:24-alpine, copies prod-deps and dist, runs as non-root node.
 This keeps TypeScript, Nest CLI, Prisma CLI, and raw .ts files out of the final image. Didn't have a running Docker daemon in my environment to measure the exact image size or startup time, so I tested locally that dist runs fine with only production node_modules.
 
 ## Template conventions
 
 Things from the starter template I dropped and why:
-• Microservices over TCP with CQRS everywhere — total overkill for a single Nest app with one module.
-• Float money with Math.round -> replaced with NUMERIC/Decimal.
-• In-memory per-account locks and balance cache (the template assumed nginx sticky sessions, which the provided nginx.conf didn't even configure, plus it breaks on restarts anyway). Locking is in Postgres now, and I dropped the cache since a stale balance is way worse than a slightly slower query.
-• Single include + summing in TS -> replaced with raw SQL and DataLoader.
-• Port 3917 -> unified everything (nginx, compose, app) on 3000.
-• Committing src/generated -> kept it in .gitignore and generate it during npm ci in the build stage.
-• make inside the image and running migrations on app boot -> moved to the migrate job.
-• Weird 17s healthcheck interval -> changed to 5s.
-• Specs in tests/ with Jest -> Jest wasn't set up in the project and I didn't write tests.
+- Microservices over TCP with CQRS everywhere — total overkill for a single Nest app with one module.
+- Float money with Math.round -> replaced with NUMERIC/Decimal.
+- In-memory per-account locks and balance cache (the template assumed nginx sticky sessions, which the provided nginx.conf didn't even configure, plus it breaks on restarts anyway). Locking is in Postgres now, and I dropped the cache since a stale balance is way worse than a slightly slower query.
+- Single include + summing in TS -> replaced with raw SQL and DataLoader.
+- Port 3917 -> unified everything (nginx, compose, app) on 3000.
+- Committing src/generated -> kept it in .gitignore and generate it during npm ci in the build stage.
+- make inside the image and running migrations on app boot -> moved to the migrate job.
+- Weird 17s healthcheck interval -> changed to 5s.
+- Specs in tests/ with Jest -> Jest wasn't set up in the project and I didn't write tests.
 Also had to fix a few broken things in the starter template itself: package-lock.json was out of sync with package.json (npm ci failed), node dist/main doesn't work in an ESM project (needs dist/main.js), strict mode was only partially enabled in tsconfig.json, created_at had no default value, and --abort-on-container-exit in the Makefile would tear down the whole stack as soon as the migration container exited.
